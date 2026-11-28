@@ -9,8 +9,9 @@ built on operators' open data. Coverage includes all of Germany (DB and regional
 (NS), Switzerland (SBB), France (SNCF, TGV, Eurostar), Italy (Trenitalia) and most of the rest of Europe,
 cross-border journeys included.
 
-There are **no fares or bookings**: European rail ticketing isn't open data. Results name the operator, so
-you can book on its own site.
+Fares and network-wide disruptions come from operators' own APIs where you have a key: so far NS (the
+Netherlands), see [Operator extras](#operator-extras). Otherwise there are **no fares or bookings**:
+European rail ticketing isn't open data. Results name the operator, so you can book on its own site.
 
 ## Tools
 
@@ -20,6 +21,8 @@ you can book on its own site.
 | `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. |
 | `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. |
 | `find_stations` | Stations matching a name, with ids for the other tools. |
+| `fares` | With an NS key: NS ticket prices within the Netherlands, per adult, single and return, first and second class, with the 20% and 40% subscription discounts, and the children's Railrunner fare. |
+| `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, for the whole network or one station. |
 
 Places are station names (local spellings work best: `Köln Hbf`, `Amsterdam Centraal`, `Zürich HB`,
 `Paris Gare de Lyon`, `Milano Centrale`), station ids from `find_stations`, or `latitude,longitude`.
@@ -47,6 +50,25 @@ Transitous is run by volunteers, free for open-source, non-commercial use. This 
 
 Data: Transitous and [its sources](https://transitous.org/sources/); map data © OpenStreetMap
 contributors. If you use it a lot, consider [donating to Transitous](https://transitous.org/donate/).
+
+## Operator extras
+
+Each needs your own key and is off without it: its tools aren't even listed.
+
+**NS (the Netherlands)** adds `fares` and `disruptions`. The key is free:
+1. Make an account at the [NS API portal](https://apiportal.ns.nl) (choose *Externe bezoeker*).
+2. Subscribe to the **Ns-App** product.
+3. Copy the subscription's primary key from your profile into `NS_API_KEY`.
+
+How it uses NS's API:
+- Fares come from NS's journey planner, whose trips carry their whole fare table. NS's price endpoint
+  answered `500` to every request in November 2026, so the planner is used instead.
+- The children's Railrunner fare comes from NS's older price list.
+- Disruptions come in English where NS has a translation. Some advice texts are Dutch only.
+- Data: NS (Nederlandse Spoorwegen).
+
+Requests to operators' own APIs carry an ordinary desktop browser's headers (`identity.py`); Transitous
+is the exception, as its policy asks.
 
 ## Running it
 
@@ -80,6 +102,7 @@ with `RAIL_MCP_HOST` set it answers that host name only.
 | `RAIL_MCP_HOST` | none | The public host name. When set, `/mcp` answers it only. |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_EMAIL` | none | Cloudflare Access team (`<team>.cloudflareaccess.com`), the app's AUD tag, and the one e-mail allowed. All three or none. |
 | `TRANSITOUS_URL` | `https://api.transitous.org` | The MOTIS 2 API to use (a self-hosted MOTIS works too). |
+| `NS_API_KEY` | none | Your NS API portal key (Ns-App product). Turns on `fares` and `disruptions` for the Netherlands. |
 
 ## Development
 

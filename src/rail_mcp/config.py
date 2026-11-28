@@ -29,6 +29,8 @@ class Config:
     # Transitous asks to hear from clients that send more than 720 /plan requests a day
     plans_per_day: int = 300
     language: str = "en"
+    # NS's own API (fares, disruptions): a key from https://apiportal.ns.nl, Ns-App product
+    ns_api_key: str = ""
 
     @property
     def access_on(self) -> bool:
@@ -71,7 +73,10 @@ def load() -> Config:
         # 700 at most: past 720 a day Transitous wants to be asked first
         plans_per_day=_int("RAIL_MCP_PLANS_PER_DAY", 300, 1, 700),
         language=env("RAIL_MCP_LANGUAGE", "en").strip() or "en",
+        ns_api_key=env("NS_API_KEY", "").strip(),
     )
+    if cfg.ns_api_key and not cfg.ns_api_key.isalnum():
+        raise ConfigError("NS_API_KEY should be the portal's key: letters and digits only")
     access = (cfg.access_team_domain, cfg.access_aud, cfg.access_email)
     if any(access) and not all(access):
         raise ConfigError("Set all of ACCESS_TEAM_DOMAIN, ACCESS_AUD and ACCESS_EMAIL, or none of them")

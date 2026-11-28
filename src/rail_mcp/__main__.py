@@ -10,19 +10,16 @@ import sys
 from aiohttp import web
 
 from . import __version__, config, server
-from .mcp import Mcp
-from .tools import INSTRUCTIONS, Rail
-from .transitous import Transitous
 
 log = logging.getLogger("rail_mcp")
 
 
 async def _stdio(cfg: config.Config) -> None:
-    transitous = Transitous(cfg.transitous_url, cfg.contact, cfg.plans_per_day)
+    mcp, close = server.make_mcp(cfg, None)
     try:
-        await Mcp(Rail(transitous, cfg.language).tools(), instructions=INSTRUCTIONS, access=None).stdio()
+        await mcp.stdio()
     finally:
-        await transitous.close()
+        await close()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,7 +45,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         log.warning("No Cloudflare Access check: anything on this machine can use it")
-    log.info("rail-mcp %s on %s:%s (host %s)", __version__, cfg.listen, cfg.port, cfg.host or "any")
+    log.info(
+        "rail-mcp %s on %s:%s (host %s, NS %s)", __version__, cfg.listen, cfg.port, cfg.host or "any", "on" if cfg.ns_api_key else "off"
+    )
     web.run_app(server.build(cfg), host=cfg.listen, port=cfg.port, access_log=None, print=None)
     return 0
 
