@@ -31,7 +31,9 @@ station's local time.
 
 Some things the answers handle that raw timetable data doesn't:
 - Big stations are often split across feeds (Paris Gare de Lyon is one stop for RER and metro, another
-  for TGVs), so boards take in every stop within 150 m. A train that two feeds both list is shown once.
+  for TGVs), so boards take in every stop within 150 m. A train that two feeds both list is shown once,
+  even when each gives its own end of the line (NS's ICE 143 to Hengelo, DB's to Hannover Hbf): the other
+  is kept in `to_also_given_as`.
 - A cross-border train that two operators both list (EC Zürich–Milano: SBB to Chiasso, Trenitalia after)
   comes back from the planner as two legs. The second is marked `same_train_as_previous_leg`, so the
   traveller isn't told to change trains.

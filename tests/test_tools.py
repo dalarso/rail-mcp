@@ -88,6 +88,21 @@ class PiecesTest(unittest.TestCase):
         out = board(rows, "to")
         self.assertEqual([r["train"] for r in out], ["RE 1", "ICE 220"])
         self.assertEqual(out[1]["operator"], "DB")
+        self.assertNotIn("to_also_given_as", out[1])
+
+    def test_board_merges_one_numbered_train_with_two_ends(self):
+        rows = [
+            {"time": "2026-11-28T08:18+01:00", "train": "ICE 143", "to": "Hengelo", "operator": "NS", "live": True, "platform": "11"},
+            {"time": "2026-11-28T08:21+01:00", "scheduled": "2026-11-28T08:18+01:00", "train": "ICE 143", "to": "Hannover Hbf",
+             "operator": "DB", "live": True, "platform": "11", "delay_min": 3},
+            {"time": "2026-11-28T08:18+01:00", "train": "S1", "to": "Wiesbaden", "live": True},
+            {"time": "2026-11-28T08:18+01:00", "train": "S1", "to": "Rödermark", "live": True},
+        ]
+        out = board(rows, "to")
+        ice = [r for r in out if r["train"] == "ICE 143"]
+        self.assertEqual(len(ice), 1)  # one numbered train at one planned time, whatever each feed says
+        self.assertEqual((ice[0]["to"], ice[0]["to_also_given_as"]), ("Hannover Hbf", ["Hengelo"]))
+        self.assertEqual(len([r for r in out if r["train"] == "S1"]), 2)  # a line name with two ends: two trains
 
 
 class RailTest(unittest.IsolatedAsyncioTestCase):

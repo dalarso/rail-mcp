@@ -377,20 +377,40 @@ def journey(it: dict[str, Any]) -> dict[str, Any]:
 
 
 def board(rows: list[dict[str, Any]], end: str) -> list[dict[str, Any]]:
-    """In time order, each train once: two feeds often list the same one (DB's and NS's ICE 220)."""
+    """In time order, each train once: two feeds often list the same one (DB's and NS's ICE 220), sometimes
+    each with its own end of the line (NS's ICE 143 "to Hengelo", DB's "to Hannover Hbf"). A numbered
+    train at one planned time is one train; the other feed's destination is kept as `<end>_also_given_as`."""
 
     def norm(s: Any) -> str:
         return "".join(c for c in str(s or "").casefold() if c.isalnum())
 
+    def score(r: dict[str, Any]) -> tuple[bool, bool, int]:
+        return bool(r.get("live")), "platform" in r, len(r)
+
     best: dict[tuple[str, str, str], dict[str, Any]] = {}
+    also: dict[tuple[str, str, str], list[str]] = {}
     for r in rows:
-        key = (norm(r.get("train")), str(r.get("time") or ""), norm(r.get(end))[:12])
-        if not key[0]:
-            key = (str(id(r)), *key[1:])  # nameless: never merged
+        name = norm(r.get("train"))
+        planned = str(r.get("scheduled") or r.get("time") or "")  # the same in every feed, live or not
+        if not name:
+            key = (str(id(r)), planned, "")  # nameless: never merged
+        elif re.search(r"\d{2,}", str(r.get("train"))):
+            key = (name, planned, "")
+        else:  # a line name (S1, RE5): two trains can share it, so the destination counts too
+            key = (name, planned, norm(r.get(end))[:12])
         kept = best.get(key)
-        score = (bool(r.get("live")), "platform" in r, len(r))
-        if kept is None or score > (bool(kept.get("live")), "platform" in kept, len(kept)):
+        if kept is None:
             best[key] = r
+            continue
+        keep, other = (r, kept) if score(r) > score(kept) else (kept, r)
+        best[key] = keep
+        seen = also.setdefault(key, [])
+        for place in (other.get(end), *other.get(f"{end}_also_given_as", [])):
+            if place and not same_place(place, keep.get(end)) and place not in seen:
+                seen.append(place)
+    for key, places in also.items():
+        if places:
+            best[key][f"{end}_also_given_as"] = places
     return sorted(best.values(), key=lambda r: str(r.get("time") or ""))
 
 
