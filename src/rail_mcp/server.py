@@ -41,6 +41,7 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
     closers: list[Any] = [transitous]
     disruptions: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]] = {}
     fares: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]] = {}
+    knows: dict[str, Callable[[Any, Any], Awaitable[bool]]] = {}
     if cfg.ns_api_key:
         ns = NS(cfg.ns_api_key)
         closers.append(ns)
@@ -54,7 +55,9 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
     if cfg.sncf_fares:
         sncf = SNCF()
         closers.append(sncf)
-        fares["FR"] = FrenchFares(sncf, rail).fares
+        french = FrenchFares(sncf, rail)
+        fares["FR"] = french.fares
+        knows["FR"] = french.knows
     if cfg.db_client_id and cfg.db_api_key:
         db = DB(cfg.db_client_id, cfg.db_api_key)
         closers.append(db)
@@ -69,7 +72,7 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
         rail.trip_extras.append(italy.enrich_trip)
         disruptions["IT"] = italy.disruptions
     if fares:
-        tools.append(fares_tool(fares, rail))
+        tools.append(fares_tool(fares, rail, knows=knows))
     if disruptions:
         tools.append(disruptions_tool(disruptions))
 

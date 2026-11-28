@@ -64,27 +64,50 @@ FARE_COUNTRIES = {
 }
 
 
-def fares_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]], rail: Any) -> Tool:
-    """One `fares` tool: the country comes from the stations (Transitous knows each one's), or is given."""
+def fares_tool(
+    handlers: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]],
+    rail: Any,
+    *,
+    knows: dict[str, Callable[[Any, Any], Awaitable[bool]]] | None = None,
+) -> Tool:
+    """One `fares` tool: the country comes from the stations (Transitous knows each one's), or is given.
+    `knows` holds a country's own list of station names (SNCF's for FR): it settles the country when
+    Transitous's best matches disagree, since those can be abroad ('Orange' is a US station to Transitous)."""
 
     countries = sorted(handlers)
+
+    async def pick(a: dict[str, Any]) -> str:
+        o: dict[str, Any] = {}
+        d: dict[str, Any] = {}
+        unknown: ToolError | None = None
+        try:
+            o = await rail._station(a.get("origin"), trains_only=True, role="origin")
+            d = await rail._station(a.get("destination"), trains_only=True, role="destination")
+        except ToolError as e:
+            unknown = e
+        co, cd = str(o.get("country") or "").upper(), str(d.get("country") or "").upper()
+        if co and co == cd:
+            return co
+        for country, has_both in (knows or {}).items():
+            if country in handlers and await has_both(a.get("origin"), a.get("destination")):
+                return country
+        if unknown:
+            raise unknown
+        if co and cd:
+            raise ToolError(
+                f"Fares here are for trips within one country so far ({', '.join(countries)}): {o.get('name')} is in "
+                f"{co} and {d.get('name')} in {cd}. For cross-border tickets, see the operators' own sites."
+            )
+        if not (co or cd):
+            raise ToolError(f"Couldn't tell which country this trip is in: give country ({', '.join(countries)}).")
+        return co or cd
 
     async def run(a: dict[str, Any]) -> dict[str, Any]:
         country = str(a.get("country") or "").strip().upper()
         if not country and len(countries) == 1:
             country = countries[0]
         if not country:
-            o = await rail._station(a.get("origin"), trains_only=True, role="origin")
-            d = await rail._station(a.get("destination"), trains_only=True, role="destination")
-            co, cd = str(o.get("country") or "").upper(), str(d.get("country") or "").upper()
-            if co and cd and co != cd:
-                raise ToolError(
-                    f"Fares here are for trips within one country so far ({', '.join(countries)}): {o.get('name')} is in "
-                    f"{co} and {d.get('name')} in {cd}. For cross-border tickets, see the operators' own sites."
-                )
-            country = co or cd
-            if not country:
-                raise ToolError(f"Couldn't tell which country this trip is in: give country ({', '.join(countries)}).")
+            country = await pick(a)
         if country not in handlers:
             raise ToolError(f"Fares cover {', '.join(countries)} so far; {country} isn't one of them yet.")
         if country != "CH" and (a.get("half_fare") is not None or a.get("trains") is not None):

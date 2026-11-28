@@ -61,6 +61,7 @@ class FakeTransitous:
         "paris gare de lyon": {"type": "STOP", "id": "fr-x_2", "name": "Paris Gare de Lyon", "country": "FR"},
         "lyon part-dieu": {"type": "STOP", "id": "fr-x_3", "name": "Lyon Part-Dieu", "country": "FR"},
         "bruxelles-midi": {"type": "STOP", "id": "be-x_1", "name": "Bruxelles-Midi", "country": "BE"},
+        "disneyland paris": {"type": "STOP", "id": "hk-x_1", "name": "Disneyland Resort", "country": "CN"},
     }
 
     async def geocode(self, text, **kw):
@@ -221,12 +222,21 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         async def ch(a):
             return {"ok": "ch"}
 
-        tool = fares_tool({"CH": ch, "FR": ff.fares}, Rail(FakeTransitous()))
+        tool = fares_tool({"CH": ch, "FR": ff.fares}, Rail(FakeTransitous()), knows={"FR": ff.knows})
         out = await tool.run({"origin": "Paris Gare de Lyon", "destination": "Lyon Part-Dieu"})
         self.assertEqual(out["routes"][0]["stations"], ["PARIS GARE DE LYON to LYON PART DIEU"])
         with self.assertRaises(ToolError) as e:
             await tool.run({"origin": "Paris Gare de Lyon", "destination": "Bruxelles-Midi"})
         self.assertIn("within one country", str(e.exception))
+        # Transitous puts 'Disneyland Paris' in Hong Kong and doesn't know 'CDG': SNCF's names settle it
+        out = await tool.run({"origin": "Disneyland Paris", "destination": "CDG"})
+        self.assertEqual(out["routes"][0]["stations"], ["MARNE LA VALLEE CHESSY to AEROPORT CDG2 TGV ROISSY"])
+        with self.assertRaises(ToolError) as e:
+            await tool.run({"origin": "Disneyland Paris", "destination": "Paris Gare de Lyon"})
+        self.assertIn("list no route between MARNE LA VALLEE CHESSY", str(e.exception))  # France's answer, not 'cross-border'
+        with self.assertRaises(ToolError) as e:
+            await tool.run({"origin": "Nowhere Junction", "destination": "Paris Gare de Lyon"})
+        self.assertIn("No train station matches", str(e.exception))
         with self.assertRaises(ToolError):
             await tool.run({"origin": "Paris", "destination": "Lyon", "country": "FR", "half_fare": True})
         self.assertIn("France (SNCF's open data)", tool.listing()["description"])

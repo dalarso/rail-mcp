@@ -137,7 +137,8 @@ and [Tarifs Intercités](https://ressources.data.sncf.com/explore/dataset/tarifs
 - SNCF prices many routes between the same cities alike (Paris Nord, Est and Gare de Lyon to Lille), so
   answers group the station pairs that share a fare list. A pair in the table doesn't mean a direct train.
 - Stations go by SNCF's names. A city ("Paris") takes in all its stations, and "Gare du Nord", "CDG" and near
-  spellings work. Failing that, Transitous's name for the place is tried.
+  spellings work. Failing that, Transitous's name for the place is tried. When Transitous's best matches put
+  the two places in different countries ("Orange" is also a US station to it), SNCF's names settle it.
 - The tables (about 3.6 MB) are read when first needed and again daily; SNCF changes them about once a
   year. They take about 6 MB of memory.
 - There's no `disruptions` for France: SNCF's live data and alerts already reach Transitous.

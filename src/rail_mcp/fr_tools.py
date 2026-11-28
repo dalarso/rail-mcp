@@ -289,6 +289,18 @@ class FrenchFares:
             log.info("SNCF fares: %d routes between %d stations", tables.count, len(tables.names))
             return tables
 
+    async def knows(self, origin: Any, destination: Any) -> bool:
+        """Whether SNCF's tables know both places by name, which makes it a French trip."""
+
+        o, d = _words(origin), _words(destination)
+        if not (o and d) or len(o) > 120 or len(d) > 120:
+            return False
+        try:
+            t = await self.tables()
+        except ServiceError:
+            return False
+        return bool(t.stations(o)) and bool(t.stations(d))
+
     async def _station(self, t: FareTables, value: Any, role: str) -> list[str]:
         s = _words(value)
         if not s:
