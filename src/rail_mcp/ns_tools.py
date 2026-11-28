@@ -302,16 +302,4 @@ class NSTools:
                 },
                 ("origin", "destination"),
             ),
-            Tool(
-                "disruptions",
-                "Rail disruptions",
-                "Current disruptions, major incidents and engineering works on the railway, from the operator: "
-                "NS in the Netherlands so far. For the whole network or one station.",
-                self.disruptions,
-                {
-                    "country": {"type": "string", "enum": ["NL"], "description": "NL (the only one so far)."},
-                    "station": {"type": "string", "description": "Optional: only what affects this station."},
-                    "include_planned": {"type": "boolean", "description": "true: also engineering works that haven't started yet."},
-                },
-            ),
         ]

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from aiohttp import web
 
 from . import __version__
 from .access import Access
 from .config import Config
+from .db import DB
+from .db_tools import DBTools
+from .extras import disruptions_tool
 from .mcp import Mcp
 from .ns import NS
 from .ns_tools import NSTools
@@ -28,16 +32,28 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
     transitous = Transitous(cfg.transitous_url, cfg.contact, cfg.plans_per_day)
     rail = Rail(transitous, cfg.language)
     tools = rail.tools()
-    ns = NS(cfg.ns_api_key) if cfg.ns_api_key else None
-    if ns is not None:
-        tools += NSTools(ns, rail).tools()
+    closers: list[Any] = [transitous]
+    disruptions: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]] = {}
+    if cfg.ns_api_key:
+        ns = NS(cfg.ns_api_key)
+        closers.append(ns)
+        ns_tools = NSTools(ns, rail)
+        tools += ns_tools.tools()
+        disruptions["NL"] = ns_tools.disruptions
+    if cfg.db_client_id and cfg.db_api_key:
+        db = DB(cfg.db_client_id, cfg.db_api_key)
+        closers.append(db)
+        db_tools = DBTools(db, rail)
+        rail.board_extras.append(db_tools.enrich_board)
+        disruptions["DE"] = db_tools.disruptions
+    if disruptions:
+        tools.append(disruptions_tool(disruptions))
 
     async def close() -> None:
-        await transitous.close()
-        if ns is not None:
-            await ns.close()
+        for c in closers:
+            await c.close()
 
-    mcp = Mcp(tools, instructions=instructions(ns=ns is not None), access=access, host=cfg.host)
+    mcp = Mcp(tools, instructions=instructions(ns="NL" in disruptions, db="DE" in disruptions), access=access, host=cfg.host)
     return mcp, close
 
 

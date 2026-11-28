@@ -9,20 +9,21 @@ built on operators' open data. Coverage includes all of Germany (DB and regional
 (NS), Switzerland (SBB), France (SNCF, TGV, Eurostar), Italy (Trenitalia) and most of the rest of Europe,
 cross-border journeys included.
 
-Fares and network-wide disruptions come from operators' own APIs where you have a key: so far NS (the
-Netherlands), see [Operator extras](#operator-extras). Otherwise there are **no fares or bookings**:
-European rail ticketing isn't open data. Results name the operator, so you can book on its own site.
+Fares, disruptions and operators' own explanations come from their APIs where you have a key: so far NS
+(the Netherlands) and DB (Germany), see [Operator extras](#operator-extras). Otherwise there are **no fares
+or bookings**: European rail ticketing isn't open data. Results name the operator, so you can book on its
+own site.
 
 ## Tools
 
 | Tool | What it does |
 |---|---|
 | `plan_journey` | Journeys from A to B: times, changes, trains, platforms, live delays and cancellations. Departure or arrival time, a via station, max changes, bikes, trains only or all modes, paging to later or earlier journeys. |
-| `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. |
+| `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. With DB keys, German stations add DB's own delay reasons, service notes, replacement buses and coupled-train splits. |
 | `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. |
 | `find_stations` | Stations matching a name, with ids for the other tools. |
 | `fares` | With an NS key: NS ticket prices within the Netherlands, per adult, single and return, first and second class, with the 20% and 40% subscription discounts, and the children's Railrunner fare. |
-| `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, for the whole network or one station. |
+| `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, network-wide or for one station. With DB keys: DB's notices for a German station, and its trains that are late, cancelled or flagged in the next hours. |
 
 Places are station names (local spellings work best: `Köln Hbf`, `Amsterdam Centraal`, `Zürich HB`,
 `Paris Gare de Lyon`, `Milano Centrale`), station ids from `find_stations`, or `latitude,longitude`.
@@ -69,6 +70,25 @@ How it uses NS's API:
 - Disruptions come in English where NS has a translation. Some advice texts are Dutch only.
 - Data: NS (Nederlandse Spoorwegen).
 
+**DB (Germany)** adds DB's own word to departure boards at German stations, and `disruptions` for Germany.
+It uses DB InfraGO's OpenBoards, free at the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/):
+1. Register, then create an application (no certificate or redirect URL needed). Copy its Client ID and
+   Client Secret into `DB_CLIENT_ID` and `DB_API_KEY`.
+2. Subscribe the application to **OpenBoards**, plan **Free** (10 requests a second). Without the
+   subscription DB answers `403 Not registered to plan`.
+
+What it adds:
+- Each train on a German board that matches DB's own (same number, planned within two minutes) gains:
+  - DB's delay reasons and service deviations (`reasons_de`, `service_de`: DB gives these in German only);
+  - notes (`notes`, or `notes_de` when German only);
+  - cancellations Transitous doesn't know yet, and DB's live time and platform;
+  - a replacement bus;
+  - `travels_with` for a coupled train, with each portion's destination and where it splits.
+- DB's disruption notices come once per board (`db_disruptions`), referenced from the trains.
+- Replacement services only DB has join the board. Coupled trains' second numbers don't become rows.
+- OpenBoards' terms are those of DB's web station board: no warranty, and commercial reproduction needs
+  DB's written consent. This server is meant for personal use. Data: DB InfraGO AG.
+
 Requests to operators' own APIs carry an ordinary desktop browser's headers (`identity.py`); Transitous
 is the exception, as its policy asks.
 
@@ -105,6 +125,7 @@ with `RAIL_MCP_HOST` set it answers that host name only.
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_EMAIL` | none | Cloudflare Access team (`<team>.cloudflareaccess.com`), the app's AUD tag, and the one e-mail allowed. All three or none. |
 | `TRANSITOUS_URL` | `https://api.transitous.org` | The MOTIS 2 API to use (a self-hosted MOTIS works too). |
 | `NS_API_KEY` | none | Your NS API portal key (Ns-App product). Turns on `fares` and `disruptions` for the Netherlands. |
+| `DB_CLIENT_ID`, `DB_API_KEY` | none | Your DB API Marketplace application's Client ID and Client Secret, subscribed to OpenBoards. Turns on DB's details on German boards and `disruptions` for Germany. Both or neither. |
 
 ## Development
 

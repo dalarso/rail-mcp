@@ -31,6 +31,9 @@ class Config:
     language: str = "en"
     # NS's own API (fares, disruptions): a key from https://apiportal.ns.nl, Ns-App product
     ns_api_key: str = ""
+    # DB's OpenBoards (German boards' details, disruptions): an application at the DB API Marketplace
+    db_client_id: str = ""
+    db_api_key: str = ""
 
     @property
     def access_on(self) -> bool:
@@ -74,7 +77,11 @@ def load() -> Config:
         plans_per_day=_int("RAIL_MCP_PLANS_PER_DAY", 300, 1, 700),
         language=env("RAIL_MCP_LANGUAGE", "en").strip() or "en",
         ns_api_key=env("NS_API_KEY", "").strip(),
+        db_client_id=env("DB_CLIENT_ID", "").strip(),
+        db_api_key=env("DB_API_KEY", "").strip(),
     )
+    if bool(cfg.db_client_id) != bool(cfg.db_api_key):
+        raise ConfigError("Set both DB_CLIENT_ID and DB_API_KEY, or neither")
     if cfg.ns_api_key and not cfg.ns_api_key.isalnum():
         raise ConfigError("NS_API_KEY should be the portal's key: letters and digits only")
     access = (cfg.access_team_domain, cfg.access_aud, cfg.access_email)
