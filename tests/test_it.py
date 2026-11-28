@@ -104,6 +104,21 @@ class BoardTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("delay_min", other)
         self.assertIn("ViaggiaTreno", out["it_attribution"])
 
+    async def test_early_trains_leave_on_time_but_arrive_early(self):
+        early = [{"numeroTreno": 9620, "orarioPartenza": T0830, "orarioArrivo": T0830, "ritardo": -5, "circolante": True}]
+
+        class EarlyVT(FakeVT):
+            async def board(self, code, arrivals, when):
+                return early
+
+        italy = ItalyLive(EarlyVT(), Rail(FakeTransitous()))
+        dep = [{"time": "2026-11-28T08:30+01:00", "train": "FR 9620"}]
+        await italy.enrich_board({"id": "it-trenitalia_08409:station"}, False, dep, {})
+        self.assertEqual((dep[0]["time"], dep[0]["delay_min"]), ("2026-11-28T08:30+01:00", 0))
+        arr = [{"time": "2026-11-28T08:30+01:00", "train": "FR 9620"}]
+        await italy.enrich_board({"id": "it-trenitalia_08409:station"}, True, arr, {})
+        self.assertEqual((arr[0]["time"], arr[0]["delay_min"]), ("2026-11-28T08:25+01:00", -5))
+
     async def test_station_by_name_and_errors(self):
         vt = FakeVT(error=ITError("ViaggiaTreno had trouble (HTTP 503)."))
         italy = ItalyLive(vt, Rail(FakeTransitous()))

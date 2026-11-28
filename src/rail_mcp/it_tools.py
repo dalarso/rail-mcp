@@ -136,6 +136,8 @@ class ItalyLive:
     @staticmethod
     def _merge(row: dict[str, Any], d: dict[str, Any], planned: datetime, arrivals: bool) -> None:
         late = d.get("ritardo")
+        if isinstance(late, int) and not isinstance(late, bool) and late < 0 and not arrivals:
+            late = 0  # an early arrival doesn't make a train leave before its time
         if running(d) and isinstance(late, int) and not isinstance(late, bool):
             row["time"] = local((planned + timedelta(minutes=late)).isoformat(), IT_TZ)
             row["delay_min"] = late
