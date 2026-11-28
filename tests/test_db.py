@@ -199,7 +199,7 @@ class DispatchTest(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("hours", only.listing()["inputSchema"]["properties"])
 
     async def test_wiring(self):
-        mcp, close = make_mcp(Config(db_client_id="id", db_api_key="key"), None)
+        mcp, close = make_mcp(Config(db_client_id="id", db_api_key="key", sncf_fares=False), None)
         self.assertIn("disruptions", mcp.tools)
         self.assertNotIn("fares", mcp.tools)
         self.assertIn("reasons_de", mcp.instructions)

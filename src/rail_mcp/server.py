@@ -15,6 +15,8 @@ from .config import Config
 from .db import DB
 from .db_tools import DBTools
 from .extras import disruptions_tool, fares_tool
+from .fr import SNCF
+from .fr_tools import FrenchFares
 from .it import ViaggiaTreno
 from .it_tools import ItalyLive
 from .mcp import Mcp
@@ -49,6 +51,10 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
         otd = OTD(cfg.otd_ojp_token, cfg.otd_ojpfare_token)
         closers.append(otd)
         fares["CH"] = SwissFares(otd, rail).fares
+    if cfg.sncf_fares:
+        sncf = SNCF()
+        closers.append(sncf)
+        fares["FR"] = FrenchFares(sncf, rail).fares
     if cfg.db_client_id and cfg.db_api_key:
         db = DB(cfg.db_client_id, cfg.db_api_key)
         closers.append(db)
@@ -71,9 +77,8 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
         for c in closers:
             await c.close()
 
-    mcp = Mcp(
-        tools, instructions=instructions(ns="NL" in fares, db="DE" in disruptions, ch="CH" in fares, it="IT" in disruptions), access=access, host=cfg.host
-    )
+    said = instructions(ns="NL" in fares, db="DE" in disruptions, ch="CH" in fares, it="IT" in disruptions, fr="FR" in fares)
+    mcp = Mcp(tools, instructions=said, access=access, host=cfg.host)
     return mcp, close
 
 

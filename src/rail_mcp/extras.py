@@ -60,6 +60,7 @@ def disruptions_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[di
 FARE_COUNTRIES = {
     "NL": "the Netherlands (NS): per adult, single and return, both classes, subscription discounts, children's Railrunner",
     "CH": "Switzerland (SBB's fare system, a beta): the next trains' fares, both classes, full or with the Half-fare travelcard",
+    "FR": "France (SNCF's open data): each route's published price ranges for TGV INOUI, OUIGO and Intercités, by class and fare type",
 }
 
 
@@ -91,7 +92,7 @@ def fares_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str
         return await handlers[country]({k: v for k, v in a.items() if k != "country"})
 
     props: dict[str, Any] = {
-        "origin": {"type": "string", "description": "From: a station name, e.g. 'Amsterdam Centraal' or 'Zürich HB'."},
+        "origin": {"type": "string", "description": "From: a station name, e.g. 'Amsterdam Centraal', 'Zürich HB' or 'Paris Gare de Lyon' (for France a city, e.g. 'Paris', works too)."},
         "destination": {"type": "string", "description": "To: a station name in the same country."},
         "when": {"type": "string", "description": "Optional travel time, e.g. '2026-12-03T09:30' (local time). Default now."},
         "country": {
@@ -108,7 +109,7 @@ def fares_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str
     return Tool(
         "fares",
         "Train fares",
-        "Ticket prices for a train trip from the operators' own fare systems, so far within "
+        "Ticket prices for a train trip from the operators' own fare systems or published fare tables, so far within "
         + " and within ".join(FARE_COUNTRIES[c].split(":")[0] for c in countries)
         + ". No cross-border fares, no bookings.",
         run,

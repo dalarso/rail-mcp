@@ -10,10 +10,10 @@ built on operators' open data. Coverage includes all of Germany (DB and regional
 cross-border journeys included.
 
 Fares, disruptions and operators' own explanations come from their APIs where you have a key: so far NS
-(the Netherlands), DB (Germany), SBB (Switzerland) and, if you switch it on, Italy's ViaggiaTreno, see
-[Operator extras](#operator-extras). Otherwise there are **no fares
-or bookings**: European rail ticketing isn't open data. Results name the operator, so you can book on its
-own site.
+(the Netherlands), DB (Germany), SBB (Switzerland) and, if you switch it on, Italy's ViaggiaTreno. France's
+fare ranges come from SNCF's open data and need no key. See [Operator extras](#operator-extras). Elsewhere
+there are **no fares or bookings**: European rail ticketing isn't open data. Results name the operator, so
+you can book on its own site.
 
 ## Tools
 
@@ -23,7 +23,7 @@ own site.
 | `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. With DB keys, German stations add DB's own delay reasons, service notes, replacement buses and coupled-train splits. With ViaggiaTreno on, Italian stations add live delays and platforms (Trenitalia and Trenord). |
 | `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. With ViaggiaTreno on, an Italian train adds its live run: current delay, where it was last seen, actual times. |
 | `find_stations` | Stations matching a name, with ids for the other tools. |
-| `fares` | Ticket prices within one country, from the operator's own fare system. With an NS key: the Netherlands, per adult, single and return, both classes, the 20% and 40% subscription discounts, and the children's Railrunner fare. With opentransportdata.swiss tokens: Switzerland, the next trains from a time, both classes, full fare or with the Half-fare travelcard (a beta, see below). The country comes from the stations. |
+| `fares` | Ticket prices within one country, from the operator's own fare system. With an NS key: the Netherlands, per adult, single and return, both classes, the 20% and 40% subscription discounts, and the children's Railrunner fare. With opentransportdata.swiss tokens: Switzerland, the next trains from a time, both classes, full fare or with the Half-fare travelcard (a beta, see below). Without a key: France, SNCF's published price range for each route, class and fare type (TGV INOUI, OUIGO, Intercités), from its open data. The country comes from the stations. |
 | `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, network-wide or for one station. With DB keys: DB's notices for a German station, and its trains that are late, cancelled or flagged in the next hours. With ViaggiaTreno on: Trenitalia's national notices for Italy. |
 
 Places are station names (local spellings work best: `Köln Hbf`, `Amsterdam Centraal`, `Zürich HB`,
@@ -57,7 +57,7 @@ contributors. If you use it a lot, consider [donating to Transitous](https://tra
 
 ## Operator extras
 
-Each needs your own key and is off without it: its tools aren't even listed.
+Each needs your own key and is off without it: its tools aren't even listed. France's fares need no key and are on by default.
 
 **NS (the Netherlands)** adds `fares` and `disruptions`. The key is free:
 1. Make an account at the [NS API portal](https://apiportal.ns.nl) (choose *Externe bezoeker*).
@@ -124,6 +124,25 @@ What it adds:
 - OpenBoards' terms are those of DB's web station board: no warranty, and commercial reproduction needs
   DB's written consent. This server is meant for personal use. Data: DB InfraGO AG.
 
+**SNCF (France)** adds French trips to `fares`, with no key: on unless `RAIL_MCP_SNCF_FARES=off`. It reads
+SNCF Voyageurs' open fare tables, [Tarifs TGV INOUI et OUIGO](https://ressources.data.sncf.com/explore/dataset/tarifs-tgv-inoui-ouigo/)
+and [Tarifs Intercités](https://ressources.data.sncf.com/explore/dataset/tarifs-intercites/).
+- For each route, class and fare type (standard, with an Avantage railcard, pupils and students, the
+  regulated fare), the range from the cheapest price SNCF sells to the dearest. **Not the price of a given
+  train:** TGV INOUI and OUIGO prices move with demand and with how early you book. Intercités show seats
+  and couchettes.
+- Regional TER fares aren't in SNCF's open data.
+- SNCF lists each TGV INOUI and Intercités route under one direction only (none of its 4,443 TGV INOUI
+  routes appears both ways), so routes are looked up both ways.
+- SNCF prices many routes between the same cities alike (Paris Nord, Est and Gare de Lyon to Lille), so
+  answers group the station pairs that share a fare list. A pair in the table doesn't mean a direct train.
+- Stations go by SNCF's names. A city ("Paris") takes in all its stations, and "Gare du Nord", "CDG" and near
+  spellings work. Failing that, Transitous's name for the place is tried.
+- The tables (about 3.6 MB) are read when first needed and again daily; SNCF changes them about once a
+  year. They take about 6 MB of memory.
+- There's no `disruptions` for France: SNCF's live data and alerts already reach Transitous.
+- Data: SNCF Voyageurs, under the ODbL.
+
 Requests to operators' own APIs carry an ordinary desktop browser's headers (`identity.py`); Transitous
 is the exception, as its policy asks.
 
@@ -163,6 +182,7 @@ with `RAIL_MCP_HOST` set it answers that host name only.
 | `DB_CLIENT_ID`, `DB_API_KEY` | none | Your DB API Marketplace application's Client ID and Client Secret, subscribed to OpenBoards. Turns on DB's details on German boards and `disruptions` for Germany. Both or neither. |
 | `OTD_OJP_TOKEN`, `OTD_OJPFARE_TOKEN` | none | Your opentransportdata.swiss tokens for OJP 2.0 and OJP Fare. Turns on Swiss `fares`. Both or neither. |
 | `RAIL_MCP_VIAGGIATRENO` | off | `1` turns on Italy's live data from ViaggiaTreno. Its terms allow personal, informational use only. |
+| `RAIL_MCP_SNCF_FARES` | on | `off` turns off French fares from SNCF's open data. |
 
 ## Development
 

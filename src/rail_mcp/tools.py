@@ -24,20 +24,38 @@ ATTRIBUTION = (
     "(sources: https://transitous.org/sources/), with map data © OpenStreetMap contributors."
 )
 
-def instructions(ns: bool = False, db: bool = False, ch: bool = False, it: bool = False) -> str:
+def _listed(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def instructions(ns: bool = False, db: bool = False, ch: bool = False, it: bool = False, fr: bool = False) -> str:
     """What the client is told about the server, with the operator extras that are switched on."""
 
-    where = [w for w, on in (("NS prices within the Netherlands", ns), ("SBB prices within Switzerland", ch)) if on]
+    where = [
+        w
+        for w, on in (
+            ("NS prices within the Netherlands", ns),
+            ("SBB prices within Switzerland", ch),
+            ("SNCF's published price ranges within France", fr),
+        )
+        if on
+    ]
     fares = "There are no fares or bookings here: send the traveller to the operator's site for tickets."
     if where:
         fares = (
-            f"fares gives {' and '.join(where)}; elsewhere there are no fares or bookings here, so send the traveller "
+            f"fares gives {_listed(where)}; elsewhere there are no fares or bookings here, so send the traveller "
             "to the operator's site for tickets."
         )
     if ch:
         fares += (
             " Swiss fares come from a public beta of SBB's fare system that uses its test system: they matched sbb.ch "
             "when checked, but say they aren't binding. A saver ticket is valid only on the train priced."
+        )
+    if fr:
+        fares += (
+            " French fares are SNCF's open data: for each route, class and fare type, the range from the cheapest "
+            "price SNCF sells to the dearest (TGV INOUI, OUIGO and Intercités), not the price of a given train; "
+            "regional TER fares aren't in it."
         )
     if ns:
         fares += " disruptions lists NS's current disruptions and engineering works."
@@ -56,7 +74,7 @@ def instructions(ns: bool = False, db: bool = False, ch: bool = False, it: bool 
             "Trenitalia's national notices (Italian: translate them). ViaggiaTreno is unofficial and for personal "
             "information only."
         )
-    names = ["Transitous"] + [n for n, on in (("NS", ns), ("DB", db), ("SBB", ch), ("ViaggiaTreno", it)) if on]
+    names = ["Transitous"] + [n for n, on in (("NS", ns), ("DB", db), ("SBB", ch), ("SNCF open data", fr), ("ViaggiaTreno", it)) if on]
     sources = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
     return " ".join(
         (

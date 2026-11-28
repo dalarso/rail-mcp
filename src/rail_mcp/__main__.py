@@ -45,9 +45,18 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         log.warning("No Cloudflare Access check: anything on this machine can use it")
-    log.info(
-        "rail-mcp %s on %s:%s (host %s, NS %s)", __version__, cfg.listen, cfg.port, cfg.host or "any", "on" if cfg.ns_api_key else "off"
-    )
+    extras = [
+        name
+        for name, on in (
+            ("NS", cfg.ns_api_key),
+            ("DB", cfg.db_client_id),
+            ("SBB", cfg.otd_ojp_token),
+            ("SNCF", cfg.sncf_fares),
+            ("ViaggiaTreno", cfg.viaggiatreno),
+        )
+        if on
+    ]
+    log.info("rail-mcp %s on %s:%s (host %s; extras: %s)", __version__, cfg.listen, cfg.port, cfg.host or "any", ", ".join(extras) or "none")
     web.run_app(server.build(cfg), host=cfg.listen, port=cfg.port, access_log=None, print=None)
     return 0
 

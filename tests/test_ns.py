@@ -198,7 +198,7 @@ class NSClientTest(unittest.IsolatedAsyncioTestCase):
 
 class WiringTest(unittest.IsolatedAsyncioTestCase):
     async def test_ns_tools_only_with_a_key(self):
-        mcp, close = make_mcp(Config(), None)
+        mcp, close = make_mcp(Config(sncf_fares=False), None)
         self.assertNotIn("fares", mcp.tools)
         self.assertIn("no fares", mcp.instructions)
         await close()

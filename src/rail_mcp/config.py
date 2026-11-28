@@ -39,6 +39,8 @@ class Config:
     otd_ojpfare_token: str = ""
     # Italy's live data from ViaggiaTreno (Trenitalia's site): its terms allow personal, informational use only
     viaggiatreno: bool = False
+    # French fares from SNCF Voyageurs' open data (ODbL, no key): on unless switched off
+    sncf_fares: bool = True
 
     @property
     def access_on(self) -> bool:
@@ -87,6 +89,7 @@ def load() -> Config:
         otd_ojp_token=env("OTD_OJP_TOKEN", "").strip(),
         otd_ojpfare_token=env("OTD_OJPFARE_TOKEN", "").strip(),
         viaggiatreno=env("RAIL_MCP_VIAGGIATRENO", "").strip().lower() in ("1", "true", "yes", "on"),
+        sncf_fares=env("RAIL_MCP_SNCF_FARES", "on").strip().lower() not in ("0", "false", "no", "off"),
     )
     if bool(cfg.otd_ojp_token) != bool(cfg.otd_ojpfare_token):
         raise ConfigError("Set both OTD_OJP_TOKEN and OTD_OJPFARE_TOKEN, or neither")
