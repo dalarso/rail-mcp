@@ -18,7 +18,7 @@ from typing import Any
 import aiohttp
 
 from .identity import desktop_headers
-from .net import TooLarge, read_body
+from .net import ServiceError, TooLarge, read_body
 from .transitous import Window
 
 log = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ STATIONS_KEEP_S = 24 * 3600
 STATIONS_KEPT = 512
 
 
-class NSError(Exception):
+class NSError(ServiceError):
     """Said to Claude as the tool's answer, in plain words."""
 
 

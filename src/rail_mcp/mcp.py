@@ -35,8 +35,8 @@ from aiohttp import web
 
 from . import PROJECT_URL, __version__
 from .access import Access, AccessError
+from .net import ServiceError
 from .tools import Tool, ToolError
-from .transitous import TransitousError
 
 log = logging.getLogger(__name__)
 
@@ -281,7 +281,7 @@ class Mcp:
         log.info("Tool %s", tool.name)
         try:
             out = await tool.run(args)
-        except (ToolError, TransitousError) as e:
+        except (ToolError, ServiceError) as e:
             return said(str(e), error=True)
         except Exception:  # a bug: said without its trace
             log.exception("Tool %s failed", tool.name)

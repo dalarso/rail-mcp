@@ -25,7 +25,7 @@ from typing import Any
 import aiohttp
 
 from . import __version__
-from .net import TooLarge, read_body
+from .net import ServiceError, TooLarge, read_body
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ GEOCODE_KEEP_S = 6 * 3600
 GEOCODE_KEPT = 512
 
 
-class TransitousError(Exception):
+class TransitousError(ServiceError):
     """Said to Claude as the tool's answer, in plain words."""
 
 

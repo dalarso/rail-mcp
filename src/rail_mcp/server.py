@@ -15,6 +15,8 @@ from .config import Config
 from .db import DB
 from .db_tools import DBTools
 from .extras import disruptions_tool, fares_tool
+from .it import ViaggiaTreno
+from .it_tools import ItalyLive
 from .mcp import Mcp
 from .ns import NS
 from .ns_tools import NSTools
@@ -53,6 +55,13 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
         db_tools = DBTools(db, rail)
         rail.board_extras.append(db_tools.enrich_board)
         disruptions["DE"] = db_tools.disruptions
+    if cfg.viaggiatreno:
+        vt = ViaggiaTreno()
+        closers.append(vt)
+        italy = ItalyLive(vt, rail)
+        rail.board_extras.append(italy.enrich_board)
+        rail.trip_extras.append(italy.enrich_trip)
+        disruptions["IT"] = italy.disruptions
     if fares:
         tools.append(fares_tool(fares, rail))
     if disruptions:
@@ -63,7 +72,7 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
             await c.close()
 
     mcp = Mcp(
-        tools, instructions=instructions(ns="NL" in fares, db="DE" in disruptions, ch="CH" in fares), access=access, host=cfg.host
+        tools, instructions=instructions(ns="NL" in fares, db="DE" in disruptions, ch="CH" in fares, it="IT" in disruptions), access=access, host=cfg.host
     )
     return mcp, close
 

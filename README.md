@@ -10,7 +10,8 @@ built on operators' open data. Coverage includes all of Germany (DB and regional
 cross-border journeys included.
 
 Fares, disruptions and operators' own explanations come from their APIs where you have a key: so far NS
-(the Netherlands), DB (Germany) and SBB (Switzerland), see [Operator extras](#operator-extras). Otherwise there are **no fares
+(the Netherlands), DB (Germany), SBB (Switzerland) and, if you switch it on, Italy's ViaggiaTreno, see
+[Operator extras](#operator-extras). Otherwise there are **no fares
 or bookings**: European rail ticketing isn't open data. Results name the operator, so you can book on its
 own site.
 
@@ -19,11 +20,11 @@ own site.
 | Tool | What it does |
 |---|---|
 | `plan_journey` | Journeys from A to B: times, changes, trains, platforms, live delays and cancellations. Departure or arrival time, a via station, max changes, bikes, trains only or all modes, paging to later or earlier journeys. |
-| `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. With DB keys, German stations add DB's own delay reasons, service notes, replacement buses and coupled-train splits. |
-| `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. |
+| `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. With DB keys, German stations add DB's own delay reasons, service notes, replacement buses and coupled-train splits. With ViaggiaTreno on, Italian stations add live delays and platforms (Trenitalia and Trenord). |
+| `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. With ViaggiaTreno on, an Italian train adds its live run: current delay, where it was last seen, actual times. |
 | `find_stations` | Stations matching a name, with ids for the other tools. |
 | `fares` | Ticket prices within one country, from the operator's own fare system. With an NS key: the Netherlands, per adult, single and return, both classes, the 20% and 40% subscription discounts, and the children's Railrunner fare. With opentransportdata.swiss tokens: Switzerland, the next trains from a time, both classes, full fare or with the Half-fare travelcard (a beta, see below). The country comes from the stations. |
-| `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, network-wide or for one station. With DB keys: DB's notices for a German station, and its trains that are late, cancelled or flagged in the next hours. |
+| `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, network-wide or for one station. With DB keys: DB's notices for a German station, and its trains that are late, cancelled or flagged in the next hours. With ViaggiaTreno on: Trenitalia's national notices for Italy. |
 
 Places are station names (local spellings work best: `Köln Hbf`, `Amsterdam Centraal`, `Zürich HB`,
 `Paris Gare de Lyon`, `Milano Centrale`), station ids from `find_stations`, or `latitude,longitude`.
@@ -86,6 +87,24 @@ How it works and what to expect:
   `EntitlementProducts` (without it the service answers `500`). Lines show as `IC8`, since OJP's `TrainNumber`
   is often internal.
 
+**Italy (ViaggiaTreno)** is off unless you set `RAIL_MCP_VIAGGIATRENO=1`. Neither Trenitalia nor Trenord publishes
+an open API. ViaggiaTreno, Trenitalia's live train-status site, reads public JSON endpoints, and this server
+reads them the same way.
+- **Its terms allow downloading its content only for personal, informational use.** Copying or
+  redistributing it needs Trenitalia's written consent. Switch it on only for yourself.
+- The endpoints are unofficial and can change without notice.
+- The site serves plain HTTP, so answers aren't protected in transit.
+- No key is needed. Requests are a few per question, with an ordinary browser's headers.
+
+What it adds:
+- **Boards at Italian stations:** each train matched by number and planned time gains its live delay,
+  actual platform, cancellation and status. Trenord is included, which Transitous has no live data for.
+  - ViaggiaTreno doesn't forecast: a train that hasn't left shows no delay, rather than a false "on time".
+  - Planned platforms in Roman numerals (Torino's "XVI") count as the same platform as "16".
+- **`train_details` for an Italian train:** `live_italy` carries the current delay, where the train was
+  last seen, and each stop's planned and actual arrival and departure.
+- **`disruptions` for IT:** Trenitalia's national infomobility notices, in Italian.
+
 **DB (Germany)** adds DB's own word to departure boards at German stations, and `disruptions` for Germany.
 It uses DB InfraGO's OpenBoards, free at the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/):
 1. Register, then create an application (no certificate or redirect URL needed). Copy its Client ID and
@@ -143,6 +162,7 @@ with `RAIL_MCP_HOST` set it answers that host name only.
 | `NS_API_KEY` | none | Your NS API portal key (Ns-App product). Turns on `fares` and `disruptions` for the Netherlands. |
 | `DB_CLIENT_ID`, `DB_API_KEY` | none | Your DB API Marketplace application's Client ID and Client Secret, subscribed to OpenBoards. Turns on DB's details on German boards and `disruptions` for Germany. Both or neither. |
 | `OTD_OJP_TOKEN`, `OTD_OJPFARE_TOKEN` | none | Your opentransportdata.swiss tokens for OJP 2.0 and OJP Fare. Turns on Swiss `fares`. Both or neither. |
+| `RAIL_MCP_VIAGGIATRENO` | off | `1` turns on Italy's live data from ViaggiaTreno. Its terms allow personal, informational use only. |
 
 ## Development
 

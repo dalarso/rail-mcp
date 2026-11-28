@@ -11,6 +11,7 @@ from .tools import Tool, ToolError
 COUNTRIES = {
     "NL": "the Netherlands (NS): network-wide, or one station",
     "DE": "Germany (DB): one station, with the trains there that are late, cancelled or flagged in the next hours",
+    "IT": "Italy (Trenitalia's ViaggiaTreno): the national notices, in Italian",
 }
 
 
@@ -23,9 +24,9 @@ def disruptions_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[di
             raise ToolError(
                 f"Say the country: {', '.join(countries)}. Elsewhere, departures and plan_journey carry the operators' alerts."
             )
-        if country == "DE" and a.get("include_planned"):
-            raise ToolError("include_planned is for NL only. For Germany, give a station (and hours).")
-        if country == "NL" and a.get("hours") is not None:
+        if country != "NL" and a.get("include_planned"):
+            raise ToolError("include_planned is for NL only.")
+        if country != "DE" and a.get("hours") is not None:
             raise ToolError("hours is for DE only.")
         return await handlers[country]({k: v for k, v in a.items() if k != "country"})
 
@@ -37,7 +38,7 @@ def disruptions_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[di
         },
         "station": {
             "type": "string",
-            "description": "A station name. Optional for NL (only what affects that station); required for DE.",
+            "description": "A station name. Optional for NL (only what affects that station); required for DE; IT's notices are national.",
         },
     }
     if "NL" in handlers:

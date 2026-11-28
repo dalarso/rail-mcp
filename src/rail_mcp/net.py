@@ -5,6 +5,10 @@ from __future__ import annotations
 import aiohttp
 
 
+class ServiceError(Exception):
+    """A service's trouble, said to Claude as the tool's answer in plain words (Transitous, NS, DB, Swiss, Italian)."""
+
+
 class TooLarge(Exception):
     """The answer was bigger than the cap."""
 

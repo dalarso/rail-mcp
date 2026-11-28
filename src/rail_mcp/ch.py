@@ -24,7 +24,7 @@ from typing import Any
 import aiohttp
 
 from .identity import desktop_headers
-from .net import TooLarge, read_body
+from .net import ServiceError, TooLarge, read_body
 from .transitous import Window
 
 log = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ ET.register_namespace("", OJP)
 ET.register_namespace("siri", SIRI)
 
 
-class CHError(Exception):
+class CHError(ServiceError):
     """Said to Claude as the tool's answer, in plain words."""
 
 

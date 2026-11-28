@@ -19,7 +19,7 @@ from typing import Any
 import aiohttp
 
 from .identity import desktop_headers
-from .net import TooLarge, read_body
+from .net import ServiceError, TooLarge, read_body
 from .transitous import Window
 
 log = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ DHID = re.compile(r"(?:^|_)(de:\d{5}:\d+)(?::|$)")  # DELFI's global stop id, at
 EVA = re.compile(r"(?:^|_)0*(80\d{5})$")  # a DB station number padded into a feed's stop id
 
 
-class DBError(Exception):
+class DBError(ServiceError):
     """Said to Claude as the tool's answer, in plain words."""
 
 
