@@ -98,8 +98,8 @@ class PiecesTest(unittest.TestCase):
             {"time": "2026-11-28T08:18+01:00", "train": "S1", "to": "Wiesbaden", "live": True},
             {"time": "2026-11-28T08:18+01:00", "train": "S1", "to": "Rödermark", "live": True},
         ]
-        out = board(rows, "to")
-        ice = [r for r in out if r["train"] == "ICE 143"]
+        out = board(rows + [{"time": "2026-11-28T08:30+01:00", "train": "ICE 143", "to": "Hannover Hbf", "live": False}], "to")
+        ice = [r for r in out if r["train"] == "ICE 143"]  # the third copy, 12 minutes off, is the same train too
         self.assertEqual(len(ice), 1)  # one numbered train at one planned time, whatever each feed says
         self.assertEqual((ice[0]["to"], ice[0]["to_also_given_as"]), ("Hannover Hbf", ["Hengelo"]))
         self.assertEqual(len([r for r in out if r["train"] == "S1"]), 2)  # a line name with two ends: two trains
@@ -193,6 +193,14 @@ class RailTest(unittest.IsolatedAsyncioTestCase):
         # the alert in full on the first train that has it, by title after that
         self.assertEqual(rows[0]["alerts"], [{"title": "Aufzug defekt", "details": "Gleis 7"}])
         self.assertEqual(rows[1]["see_alerts"], ["Aufzug defekt"])
+
+    async def test_departures_never_leave_early(self):
+        self.t.board_answer = {"place": {"name": "Berlin Hbf"}, "stopTimes": [
+            {"place": place("Berlin Hbf", dep="2026-11-28T07:20:00Z", sdep="2026-11-28T07:30:00Z"), "realTime": True,
+             "displayName": "FR 9414", "mode": "HIGHSPEED_RAIL", "headsign": "Napoli", "tripId": "t9"}]}
+        rows = (await self.rail.departures({"station": "Berlin Hbf"}))["departures"]
+        self.assertEqual((rows[0]["time"], rows[0]["delay_min"]), ("2026-11-28T08:30+01:00", 0))
+        self.assertNotIn("scheduled", rows[0])
 
     async def test_train_details(self):
         self.t.trip_answer = {"legs": [train("ICE 220", "220",

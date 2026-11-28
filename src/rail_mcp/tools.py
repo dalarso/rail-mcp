@@ -400,10 +400,14 @@ def journey(it: dict[str, Any]) -> dict[str, Any]:
     return clean(d)
 
 
+NUMBERED_WITHIN_S = 15 * 60  # one train number at one station within this is one train, whatever the feeds' times
+
+
 def board(rows: list[dict[str, Any]], end: str) -> list[dict[str, Any]]:
     """In time order, each train once: two feeds often list the same one (DB's and NS's ICE 220), sometimes
-    each with its own end of the line (NS's ICE 143 "to Hengelo", DB's "to Hannover Hbf"). A numbered
-    train at one planned time is one train; the other feed's destination is kept as `<end>_also_given_as`."""
+    each with its own end of the line (NS's ICE 143 "to Hengelo", DB's "to Hannover Hbf") or its own time
+    (FR 9308 at 09:20 and 09:25). A numbered train within 15 minutes is one train; a line name (S1, RE5) needs
+    the same planned time and end. The other feed's destination is kept as `<end>_also_given_as`."""
 
     def norm(s: Any) -> str:
         return "".join(c for c in str(s or "").casefold() if c.isalnum())
@@ -411,31 +415,39 @@ def board(rows: list[dict[str, Any]], end: str) -> list[dict[str, Any]]:
     def score(r: dict[str, Any]) -> tuple[bool, bool, int]:
         return bool(r.get("live")), "platform" in r, len(r)
 
-    best: dict[tuple[str, str, str], dict[str, Any]] = {}
-    also: dict[tuple[str, str, str], list[str]] = {}
+    kept: list[dict[str, Any]] = []
+    also: dict[int, list[str]] = {}
     for r in rows:
         name = norm(r.get("train"))
-        planned = str(r.get("scheduled") or r.get("time") or "")  # the same in every feed, live or not
-        if not name:
-            key = (str(id(r)), planned, "")  # nameless: never merged
-        elif re.search(r"\d{2,}", str(r.get("train"))):
-            key = (name, planned, "")
-        else:  # a line name (S1, RE5): two trains can share it, so the destination counts too
-            key = (name, planned, norm(r.get(end))[:12])
-        kept = best.get(key)
-        if kept is None:
-            best[key] = r
+        planned_s = str(r.get("scheduled") or r.get("time") or "")  # the same in every feed, live or not
+        planned = _instant(planned_s)
+        numbered = bool(name) and bool(re.search(r"\d{2,}", str(r.get("train"))))
+        match = None
+        for i, k in enumerate(kept):
+            if not name or norm(k.get("train")) != name:
+                continue
+            k_planned_s = str(k.get("scheduled") or k.get("time") or "")
+            if numbered:
+                kp = _instant(k_planned_s)
+                if planned and kp and abs((planned - kp).total_seconds()) <= NUMBERED_WITHIN_S:
+                    match = i
+                    break
+            elif k_planned_s == planned_s and norm(k.get(end))[:12] == norm(r.get(end))[:12]:
+                match = i
+                break
+        if match is None:
+            kept.append(r)
             continue
-        keep, other = (r, kept) if score(r) > score(kept) else (kept, r)
-        best[key] = keep
-        seen = also.setdefault(key, [])
+        keep, other = (r, kept[match]) if score(r) > score(kept[match]) else (kept[match], r)
+        kept[match] = keep
+        seen = also.setdefault(match, [])
         for place in (other.get(end), *other.get(f"{end}_also_given_as", [])):
             if place and not same_place(place, keep.get(end)) and place not in seen:
                 seen.append(place)
-    for key, places in also.items():
+    for i, places in also.items():
         if places:
-            best[key][f"{end}_also_given_as"] = places
-    return sorted(best.values(), key=lambda r: str(r.get("time") or ""))
+            kept[i][f"{end}_also_given_as"] = places
+    return sorted(kept, key=lambda r: str(r.get("time") or ""))
 
 
 def station_out(m: dict[str, Any]) -> dict[str, Any]:
@@ -664,6 +676,11 @@ class Rail:
             await extra(st, arrivals, events, out, _flag(a.get("long_distance"), False))
         if self.board_extras:  # two feeds' copies of one train can only be told apart once an operator has spoken
             events[:] = board(events, "from" if arrivals else "to")
+        if not arrivals:  # an early arrival doesn't make a train leave before its time
+            for row in events:
+                if isinstance(row.get("delay_min"), int) and row["delay_min"] < 0 and row.get("scheduled"):
+                    row["time"], row["delay_min"] = row.pop("scheduled"), 0
+            events.sort(key=lambda r: str(r.get("time") or ""))
         if not events:
             out["note"] = "No trains in that window. Try a later time, or trains_only false for buses and trams too."
         out["station_alerts"] = alerts(place.get("alerts"), seen)
