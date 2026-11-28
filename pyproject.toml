@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rail-mcp"
+dynamic = ["version"]
+description = "European train journeys, live departure boards and train status for Claude and other MCP clients, from Transitous."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.13",
+    "cryptography>=45",
+    "tzdata>=2025.2",  # zoneinfo's data where the system has none (Alpine, Windows)
+]
+keywords = ["mcp", "trains", "railway", "transitous", "deutsche-bahn", "ns", "sbb", "sncf", "trenitalia"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Internet :: WWW/HTTP",
+]
+
+[project.urls]
+Homepage = "https://github.com/dalarso/rail-mcp"
+Issues = "https://github.com/dalarso/rail-mcp/issues"
+
+[project.scripts]
+rail-mcp = "rail_mcp.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "rail_mcp.__version__" }
+
+[tool.ruff]
+line-length = 130
