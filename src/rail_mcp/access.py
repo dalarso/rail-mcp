@@ -29,6 +29,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from . import __version__
+from .net import read_body
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +53,7 @@ async def _get_json(url: str) -> tuple[int, Any]:
         async with s.get(url, allow_redirects=False) as r:
             if r.status != 200:
                 return r.status, None
-            return r.status, json.loads(await r.content.read(256 * 1024))
+            return r.status, json.loads(await read_body(r, 256 * 1024))
 
 
 class Access:

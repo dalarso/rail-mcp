@@ -25,6 +25,7 @@ from typing import Any
 import aiohttp
 
 from . import __version__
+from .net import TooLarge, read_body
 
 log = logging.getLogger(__name__)
 
@@ -108,15 +109,15 @@ class Transitous:
         try:
             async with self._sess().get(self.base + path, params=query, allow_redirects=False) as r:
                 status = r.status
-                body = await r.content.read(MAX_BODY + 1)
+                body = await read_body(r, MAX_BODY)
+        except TooLarge:
+            raise TransitousError("Transitous's answer was too large. Ask for fewer results.") from None
         except asyncio.TimeoutError:
             raise TransitousError("Transitous didn't answer in time. Try again in a moment.") from None
         except aiohttp.ClientError as e:
             log.warning("Transitous %s: %s", path, e)
             raise TransitousError(f"Couldn't reach Transitous ({type(e).__name__}). Try again in a moment.") from None
         log.info("Transitous %s -> %s in %.1f s", path, status, time.monotonic() - started)
-        if len(body) > MAX_BODY:
-            raise TransitousError("Transitous's answer was too large. Ask for fewer results.")
         try:
             data = json.loads(body) if body else None
         except ValueError:
