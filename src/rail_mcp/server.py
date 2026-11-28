@@ -9,10 +9,12 @@ from aiohttp import web
 
 from . import __version__
 from .access import Access
+from .ch import OTD
+from .ch_tools import SwissFares
 from .config import Config
 from .db import DB
 from .db_tools import DBTools
-from .extras import disruptions_tool
+from .extras import disruptions_tool, fares_tool
 from .mcp import Mcp
 from .ns import NS
 from .ns_tools import NSTools
@@ -34,18 +36,25 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
     tools = rail.tools()
     closers: list[Any] = [transitous]
     disruptions: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]] = {}
+    fares: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]] = {}
     if cfg.ns_api_key:
         ns = NS(cfg.ns_api_key)
         closers.append(ns)
         ns_tools = NSTools(ns, rail)
-        tools += ns_tools.tools()
+        fares["NL"] = ns_tools.fares
         disruptions["NL"] = ns_tools.disruptions
+    if cfg.otd_ojp_token and cfg.otd_ojpfare_token:
+        otd = OTD(cfg.otd_ojp_token, cfg.otd_ojpfare_token)
+        closers.append(otd)
+        fares["CH"] = SwissFares(otd, rail).fares
     if cfg.db_client_id and cfg.db_api_key:
         db = DB(cfg.db_client_id, cfg.db_api_key)
         closers.append(db)
         db_tools = DBTools(db, rail)
         rail.board_extras.append(db_tools.enrich_board)
         disruptions["DE"] = db_tools.disruptions
+    if fares:
+        tools.append(fares_tool(fares, rail))
     if disruptions:
         tools.append(disruptions_tool(disruptions))
 
@@ -53,7 +62,9 @@ def make_mcp(cfg: Config, access: Access | None) -> tuple[Mcp, Callable[[], Awai
         for c in closers:
             await c.close()
 
-    mcp = Mcp(tools, instructions=instructions(ns="NL" in disruptions, db="DE" in disruptions), access=access, host=cfg.host)
+    mcp = Mcp(
+        tools, instructions=instructions(ns="NL" in fares, db="DE" in disruptions, ch="CH" in fares), access=access, host=cfg.host
+    )
     return mcp, close
 
 

@@ -205,7 +205,7 @@ class WiringTest(unittest.IsolatedAsyncioTestCase):
         mcp, close = make_mcp(Config(ns_api_key="abc123"), None)
         self.assertIn("fares", mcp.tools)
         self.assertIn("disruptions", mcp.tools)
-        self.assertIn("NS ticket prices", mcp.instructions)
+        self.assertIn("NS prices within the Netherlands", mcp.instructions)
         await close()
 
 

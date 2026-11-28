@@ -54,3 +54,63 @@ def disruptions_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[di
         props,
         ("country",) if len(countries) > 1 else (),
     )
+
+
+FARE_COUNTRIES = {
+    "NL": "the Netherlands (NS): per adult, single and return, both classes, subscription discounts, children's Railrunner",
+    "CH": "Switzerland (SBB's fare system, a beta): the next trains' fares, both classes, full or with the Half-fare travelcard",
+}
+
+
+def fares_tool(handlers: dict[str, Callable[[dict[str, Any]], Awaitable[dict[str, Any]]]], rail: Any) -> Tool:
+    """One `fares` tool: the country comes from the stations (Transitous knows each one's), or is given."""
+
+    countries = sorted(handlers)
+
+    async def run(a: dict[str, Any]) -> dict[str, Any]:
+        country = str(a.get("country") or "").strip().upper()
+        if not country and len(countries) == 1:
+            country = countries[0]
+        if not country:
+            o = await rail._station(a.get("origin"), trains_only=True, role="origin")
+            d = await rail._station(a.get("destination"), trains_only=True, role="destination")
+            co, cd = str(o.get("country") or "").upper(), str(d.get("country") or "").upper()
+            if co and cd and co != cd:
+                raise ToolError(
+                    f"Fares here are for trips within one country so far ({', '.join(countries)}): {o.get('name')} is in "
+                    f"{co} and {d.get('name')} in {cd}. For cross-border tickets, see the operators' own sites."
+                )
+            country = co or cd
+            if not country:
+                raise ToolError(f"Couldn't tell which country this trip is in: give country ({', '.join(countries)}).")
+        if country not in handlers:
+            raise ToolError(f"Fares cover {', '.join(countries)} so far; {country} isn't one of them yet.")
+        if country != "CH" and (a.get("half_fare") is not None or a.get("trains") is not None):
+            raise ToolError("half_fare and trains are for Switzerland only.")
+        return await handlers[country]({k: v for k, v in a.items() if k != "country"})
+
+    props: dict[str, Any] = {
+        "origin": {"type": "string", "description": "From: a station name, e.g. 'Amsterdam Centraal' or 'Zürich HB'."},
+        "destination": {"type": "string", "description": "To: a station name in the same country."},
+        "when": {"type": "string", "description": "Optional travel time, e.g. '2026-12-03T09:30' (local time). Default now."},
+        "country": {
+            "type": "string",
+            "enum": countries,
+            "description": "Optional; worked out from the stations. " + "; ".join(f"{c}: {FARE_COUNTRIES[c]}" for c in countries) + ".",
+        },
+    }
+    if "NL" in handlers:
+        props["children"] = {"type": "integer", "minimum": 0, "maximum": 9, "description": "NL: children aged 4 to 11 along (adds the Railrunner fare)."}
+    if "CH" in handlers:
+        props["half_fare"] = {"type": "boolean", "description": "CH: true for prices with the Half-fare travelcard (Halbtax)."}
+        props["trains"] = {"type": "integer", "minimum": 1, "maximum": 4, "description": "CH: how many trains from that time to price, default 3."}
+    return Tool(
+        "fares",
+        "Train fares",
+        "Ticket prices for a train trip from the operators' own fare systems, so far within "
+        + " and within ".join(FARE_COUNTRIES[c].split(":")[0] for c in countries)
+        + ". No cross-border fares, no bookings.",
+        run,
+        props,
+        ("origin", "destination"),
+    )

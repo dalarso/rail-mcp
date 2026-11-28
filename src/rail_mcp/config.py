@@ -34,6 +34,9 @@ class Config:
     # DB's OpenBoards (German boards' details, disruptions): an application at the DB API Marketplace
     db_client_id: str = ""
     db_api_key: str = ""
+    # Swiss fares: opentransportdata.swiss tokens for OJP 2.0 (stations, trips) and OJP Fare (prices)
+    otd_ojp_token: str = ""
+    otd_ojpfare_token: str = ""
 
     @property
     def access_on(self) -> bool:
@@ -79,7 +82,11 @@ def load() -> Config:
         ns_api_key=env("NS_API_KEY", "").strip(),
         db_client_id=env("DB_CLIENT_ID", "").strip(),
         db_api_key=env("DB_API_KEY", "").strip(),
+        otd_ojp_token=env("OTD_OJP_TOKEN", "").strip(),
+        otd_ojpfare_token=env("OTD_OJPFARE_TOKEN", "").strip(),
     )
+    if bool(cfg.otd_ojp_token) != bool(cfg.otd_ojpfare_token):
+        raise ConfigError("Set both OTD_OJP_TOKEN and OTD_OJPFARE_TOKEN, or neither")
     if bool(cfg.db_client_id) != bool(cfg.db_api_key):
         raise ConfigError("Set both DB_CLIENT_ID and DB_API_KEY, or neither")
     if cfg.ns_api_key and not cfg.ns_api_key.isalnum():

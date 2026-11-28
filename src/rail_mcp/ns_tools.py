@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from .ns import NS, NSError
-from .tools import STOP_ID, Rail, Tool, ToolError, _count, clean, local, plain, when_param
+from .tools import STOP_ID, Rail, ToolError, _count, clean, local, plain, when_param
 
 NL_TZ = "Europe/Amsterdam"
 NS_ATTRIBUTION = "Fares and disruptions from NS (Nederlandse Spoorwegen), https://www.ns.nl."
@@ -284,22 +284,3 @@ class NSTools:
         if not found:
             out["note"] = "NS reports no disruptions" + (" at that station." if station else " right now.")
         return clean(out)
-
-    def tools(self) -> list[Tool]:
-        return [
-            Tool(
-                "fares",
-                "Train fares",
-                "Ticket prices for a train trip, from the operator: NS within the Netherlands so far. Per adult, single "
-                "and return, first and second class, with NS's 20% and 40% subscription discounts, and the children's "
-                "Railrunner fare when asked.",
-                self.fares,
-                {
-                    "origin": {"type": "string", "description": "From: a Dutch station name, e.g. 'Amsterdam Centraal'."},
-                    "destination": {"type": "string", "description": "To: a Dutch station name, e.g. 'Maastricht'."},
-                    "when": {"type": "string", "description": "Optional travel time, e.g. '2026-12-03T09:30' (Dutch time). Default now."},
-                    "children": {"type": "integer", "minimum": 0, "maximum": 9, "description": "Children aged 4 to 11 travelling along (adds the Railrunner fare)."},
-                },
-                ("origin", "destination"),
-            ),
-        ]

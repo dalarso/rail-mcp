@@ -24,16 +24,23 @@ ATTRIBUTION = (
     "(sources: https://transitous.org/sources/), with map data © OpenStreetMap contributors."
 )
 
-def instructions(ns: bool = False, db: bool = False) -> str:
+def instructions(ns: bool = False, db: bool = False, ch: bool = False) -> str:
     """What the client is told about the server, with the operator extras that are switched on."""
 
-    fares = (
-        "fares gives NS ticket prices for trips within the Netherlands, and disruptions lists NS's current "
-        "disruptions and engineering works. Elsewhere there are no fares or bookings here: send the traveller "
-        "to the operator's site for tickets."
-        if ns
-        else "There are no fares or bookings here: send the traveller to the operator's site for tickets."
-    )
+    where = [w for w, on in (("NS prices within the Netherlands", ns), ("SBB prices within Switzerland", ch)) if on]
+    fares = "There are no fares or bookings here: send the traveller to the operator's site for tickets."
+    if where:
+        fares = (
+            f"fares gives {' and '.join(where)}; elsewhere there are no fares or bookings here, so send the traveller "
+            "to the operator's site for tickets."
+        )
+    if ch:
+        fares += (
+            " Swiss fares come from a public beta of SBB's fare system that uses its test system: they matched sbb.ch "
+            "when checked, but say they aren't binding. A saver ticket is valid only on the train priced."
+        )
+    if ns:
+        fares += " disruptions lists NS's current disruptions and engineering works."
     if db:
         fares += (
             " At German stations, departures adds DB's own word on each train it can match: delay reasons and "
@@ -466,7 +473,7 @@ class Rail:
 
     def _remember(self, stops: list[dict[str, Any]]) -> None:
         for s in stops:
-            self._known[s["id"]] = {"name": s.get("name"), "tz": s.get("tz")}
+            self._known[s["id"]] = {"name": s.get("name"), "tz": s.get("tz"), "country": s.get("country")}
             self._known.move_to_end(s["id"])
         while len(self._known) > KNOWN_KEPT:
             self._known.popitem(last=False)
@@ -485,7 +492,7 @@ class Rail:
             return {"place": f"{lat},{lon}", "name": f"{lat},{lon}", "tz": None}
         if STOP_ID.fullmatch(s):
             known = self._known.get(s, {})
-            return {"place": s, "id": s, "name": known.get("name") or s, "tz": known.get("tz")}
+            return {"place": s, "id": s, "name": known.get("name") or s, "tz": known.get("tz"), "country": known.get("country")}
         found = await self.t.geocode(s, modes=TRAINS if trains_only else None, n=5, language=self.language)
         stops = [x for x in found if x.get("type") == "STOP" and isinstance(x.get("id"), str)]
         if not stops:
@@ -495,7 +502,7 @@ class Rail:
             )
         self._remember(stops)
         best = stops[0]
-        out = {"place": best["id"], "id": best["id"], "name": best.get("name"), "tz": best.get("tz")}
+        out = {"place": best["id"], "id": best["id"], "name": best.get("name"), "tz": best.get("tz"), "country": best.get("country")}
         others = [x.get("name") for x in stops[1:4] if x.get("name") and x.get("name") != best.get("name")]
         if others:
             out["other_matches"] = list(dict.fromkeys(others))

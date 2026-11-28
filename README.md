@@ -10,7 +10,7 @@ built on operators' open data. Coverage includes all of Germany (DB and regional
 cross-border journeys included.
 
 Fares, disruptions and operators' own explanations come from their APIs where you have a key: so far NS
-(the Netherlands) and DB (Germany), see [Operator extras](#operator-extras). Otherwise there are **no fares
+(the Netherlands), DB (Germany) and SBB (Switzerland), see [Operator extras](#operator-extras). Otherwise there are **no fares
 or bookings**: European rail ticketing isn't open data. Results name the operator, so you can book on its
 own site.
 
@@ -22,7 +22,7 @@ own site.
 | `departures` | A station's departure or arrival board, with live delays, platform changes, cancellations and service alerts. Optionally long-distance trains only. With DB keys, German stations add DB's own delay reasons, service notes, replacement buses and coupled-train splits. |
 | `train_details` | Every stop of one train run (from a `trip_id` in a journey or on a board), with live times and platforms. |
 | `find_stations` | Stations matching a name, with ids for the other tools. |
-| `fares` | With an NS key: NS ticket prices within the Netherlands, per adult, single and return, first and second class, with the 20% and 40% subscription discounts, and the children's Railrunner fare. |
+| `fares` | Ticket prices within one country, from the operator's own fare system. With an NS key: the Netherlands, per adult, single and return, both classes, the 20% and 40% subscription discounts, and the children's Railrunner fare. With opentransportdata.swiss tokens: Switzerland, the next trains from a time, both classes, full fare or with the Half-fare travelcard (a beta, see below). The country comes from the stations. |
 | `disruptions` | With an NS key: NS's current disruptions, major incidents and engineering works, network-wide or for one station. With DB keys: DB's notices for a German station, and its trains that are late, cancelled or flagged in the next hours. |
 
 Places are station names (local spellings work best: `Köln Hbf`, `Amsterdam Centraal`, `Zürich HB`,
@@ -69,6 +69,22 @@ How it uses NS's API:
 - The children's Railrunner fare comes from NS's older price list.
 - Disruptions come in English where NS has a translation. Some advice texts are Dutch only.
 - Data: NS (Nederlandse Spoorwegen).
+
+**SBB (Switzerland)** adds Swiss trips to `fares`. It uses the [opentransportdata.swiss API Manager](https://api-manager.opentransportdata.swiss):
+1. Register, then request **OJP 2.0** and **OJP Fare** ("Access with this plan"), both for one app.
+2. Copy the two tokens into `OTD_OJP_TOKEN` and `OTD_OJPFARE_TOKEN`.
+
+How it works and what to expect:
+- OJP 2.0 finds the stations and the next trains. OJP Fare prices each train through NOVA, SBB's fare
+  system, with or without the Half-fare travelcard (`HTA`).
+- NOVA gives the best fare for each train, which is a saver ticket where one is left (valid on that train only).
+- **OJP Fare is a beta fed by NOVA's integration (test) system, not production.** Four fares were checked
+  against sbb.ch in November 2026 and all matched to the centime. Answers still say prices aren't binding.
+- Only trips within Switzerland, only future trains. Children aren't priced.
+- Discounted day passes NOVA sometimes swaps in are left out, as the service's cookbook says.
+- Two workarounds for the service as it stands. A full-fare traveller is sent with an empty
+  `EntitlementProducts` (without it the service answers `500`). Lines show as `IC8`, since OJP's `TrainNumber`
+  is often internal.
 
 **DB (Germany)** adds DB's own word to departure boards at German stations, and `disruptions` for Germany.
 It uses DB InfraGO's OpenBoards, free at the [DB API Marketplace](https://developers.deutschebahn.com/db-api-marketplace/apis/):
@@ -126,6 +142,7 @@ with `RAIL_MCP_HOST` set it answers that host name only.
 | `TRANSITOUS_URL` | `https://api.transitous.org` | The MOTIS 2 API to use (a self-hosted MOTIS works too). |
 | `NS_API_KEY` | none | Your NS API portal key (Ns-App product). Turns on `fares` and `disruptions` for the Netherlands. |
 | `DB_CLIENT_ID`, `DB_API_KEY` | none | Your DB API Marketplace application's Client ID and Client Secret, subscribed to OpenBoards. Turns on DB's details on German boards and `disruptions` for Germany. Both or neither. |
+| `OTD_OJP_TOKEN`, `OTD_OJPFARE_TOKEN` | none | Your opentransportdata.swiss tokens for OJP 2.0 and OJP Fare. Turns on Swiss `fares`. Both or neither. |
 
 ## Development
 
